@@ -36,8 +36,8 @@
       <section>
         <h2><span>01</span> Corpus <small id="corpus-count"></small></h2>
         <label class="drop" id="corpus-drop">
-          <input type="file" id="corpus-input" accept="image/*" multiple hidden>
-          <strong>Drop images</strong> or click to add to the bank
+          <input type="file" id="corpus-input" accept="image/*,.heic,.heif" multiple hidden>
+          <strong>Drop images</strong> or click to add to the bank<br><small>JPEG, PNG, WebP, GIF, AVIF, HEIC</small>
         </label>
         <div class="thumbs" id="corpus-thumbs"></div>
         <div class="row-btns">
@@ -50,7 +50,7 @@
       <section>
         <h2><span>02</span> Target</h2>
         <label class="drop" id="target-drop">
-          <input type="file" id="target-input" accept="image/*" hidden>
+          <input type="file" id="target-input" accept="image/*,.heic,.heif" hidden>
           <strong>Drop an image</strong> or click to choose the target
         </label>
         <canvas id="target-thumb" class="target-thumb" hidden></canvas>

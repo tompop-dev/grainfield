@@ -188,29 +188,72 @@ function fitCanvas(src, maxSide) {
   return c;
 }
 
+// ---- HEIC / HEIF ----------------------------------------------------------
+// Safari decodes HEIC natively. Other browsers can't, so the first time a HEIC
+// file turns up we lazy-load heic-to (libheif compiled to WebAssembly, ~2.8 MB)
+// from a CDN. Nobody pays that cost unless they actually use HEIC.
+const HEIC_LIB = 'https://cdn.jsdelivr.net/npm/heic-to@1.6.7/dist/iife/heic-to.js';
+const isHeicFile = (f) => /\.(heic|heif)$/i.test(f.name) || /^image\/hei[cf]/i.test(f.type);
+let heicLib = null;
+
+function loadHeicLib() {
+  if (!heicLib) {
+    heicLib = new Promise((res, rej) => {
+      setStatus('Loading HEIC decoder…');
+      const s = document.createElement('script');
+      s.src = HEIC_LIB;
+      s.async = true;
+      s.onload = () => {
+        const g = window.HeicTo;
+        const fn = typeof g === 'function' ? g : g?.heicTo;
+        fn ? res(fn) : rej(new Error('HEIC decoder loaded but its API was not found'));
+      };
+      s.onerror = () => rej(new Error('Could not load the HEIC decoder (are you offline?)'));
+      document.head.appendChild(s);
+    });
+    heicLib.catch(() => { heicLib = null; }); // allow a retry later
+  }
+  return heicLib;
+}
+
+async function decodeHeic(file) {
+  const heicTo = await loadHeicLib();
+  try {
+    return await heicTo({ blob: file, type: 'bitmap' });
+  } catch {
+    // older builds without bitmap output: go via JPEG
+    const jpg = await heicTo({ blob: file, type: 'image/jpeg', quality: 0.92 });
+    return createImageBitmap(jpg);
+  }
+}
+
 async function decode(file) {
   try { return await createImageBitmap(file); } catch { /* fall through */ }
+  if (isHeicFile(file)) return decodeHeic(file);
   return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file);
     const img = new Image();
-    img.onload = () => res(img); img.onerror = rej;
-    img.src = URL.createObjectURL(file);
+    img.onload = () => { URL.revokeObjectURL(url); res(img); };
+    img.onerror = (e) => { URL.revokeObjectURL(url); rej(e); };
+    img.src = url;
   });
 }
 
 async function addCorpusFiles(files) {
-  const list = [...files].filter((f) => f.type.startsWith('image/'));
-  let n = 0;
+  const list = [...files].filter((f) => f.type.startsWith('image/') || isHeicFile(f));
+  let n = 0, failed = 0;
   for (const f of list) {
     try {
       const bmp = await decode(f);
       addCorpusCanvas(f.name, fitCanvas(bmp, +P.corpusRes));
       bmp.close?.();
-    } catch { console.warn('Could not read', f.name); }
+    } catch (e) { failed++; console.warn('Could not read', f.name, e); }
     n++;
     setBar(n / list.length); setStatus(`Loading corpus ${n}/${list.length}`);
     if (n % 4 === 0) await yieldNow();
   }
   corpusChanged();
+  if (failed) setStatus(`${S.corpus.length} corpus images loaded · ${failed} file${failed > 1 ? 's' : ''} could not be read.`);
 }
 
 function addCorpusCanvas(name, canvas) {
@@ -246,6 +289,7 @@ function renderThumbs() {
 }
 
 async function setTargetFile(file) {
+  setStatus(`Loading ${file.name}…`);
   const bmp = await decode(file);
   setTarget(file.name, fitCanvas(bmp, 2400));
   bmp.close?.();
@@ -640,7 +684,7 @@ function init() {
   });
 
   setupDrop($('#corpus-drop'), $('#corpus-input'), addCorpusFiles);
-  setupDrop($('#target-drop'), $('#target-input'), (files) => setTargetFile(files[0]).catch(() => setStatus('Could not read that image.')));
+  setupDrop($('#target-drop'), $('#target-input'), (files) => setTargetFile(files[0]).then(() => setStatus('Target loaded.')).catch((e) => setStatus(`Could not read that image${e?.message ? ` — ${e.message}` : ''}.`)));
 
   $('#corpus-clear').addEventListener('click', () => {
     S.corpus = []; S.units = null; S.unitsKey = ''; S.match = null; corpusChanged();

@@ -90,6 +90,7 @@ select {
   color: var(--fg-2); cursor: pointer; font-size: 12px; transition: border-color .12s, background .12s;
 }
 .drop strong { color: var(--fg); font-weight: 600; }
+.drop small { color: var(--fg-3); font-size: 11px; }
 .drop:hover, .drop.over { border-color: var(--accent); background: rgba(255,181,71,.05); }
 
 .thumbs { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; margin-top: 8px; }

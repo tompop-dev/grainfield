@@ -4,6 +4,8 @@
 
 The idea is the same as concatenative sound synthesis (CataRT and similar tools). The corpus is cut into units, each unit is described, and the target is rebuilt by picking the unit nearest to each piece of the target.
 
+Accepts JPEG, PNG, WebP, GIF, AVIF and **HEIC/HEIF** (iPhone photos). Safari decodes HEIC natively. In other browsers a WebAssembly decoder ([heic-to](https://github.com/hoppergee/heic-to)) is loaded from jsDelivr the first time a HEIC file is added, so that one feature needs an internet connection.
+
 Everything runs in the browser. There is no server, no build step and there are no dependencies. Images never leave your machine.
 
 ## Run it
